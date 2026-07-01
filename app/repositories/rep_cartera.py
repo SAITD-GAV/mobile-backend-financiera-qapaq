@@ -1,3 +1,4 @@
+import uuid
 from datetime import datetime, timezone, date
 from sqlalchemy.orm import Session
 from sqlalchemy import desc
@@ -5,17 +6,21 @@ from app.models.mdl_cartera import CarteraDiaria
 from app.models.mdl_clientes import Cliente
 
 def listar_por_asesor(db: Session, asesor_id: str, fecha: date) -> list[dict]:
-    """Cartera del asesor para una fecha, ordenada por score (RF-09)."""
+    asesor_uuid = uuid.UUID(asesor_id) if isinstance(asesor_id, str) else asesor_id
+    print(f">>> asesor={asesor_uuid} fecha={fecha}")
+    total = db.query(CarteraDiaria).count()
+    print(f">>> total={total}")
     filas = (
         db.query(CarteraDiaria, Cliente)
         .join(Cliente, Cliente.id == CarteraDiaria.cliente_id)
         .filter(
-            CarteraDiaria.asesor_id == asesor_id,
+            CarteraDiaria.asesor_id == asesor_uuid,
             CarteraDiaria.fecha_asignacion == fecha,
         )
         .order_by(desc(CarteraDiaria.score_prioridad))
         .all()
     )
+    print(f">>> encontradas={len(filas)}")
     return [
         {
             "id": str(c.id),
@@ -35,9 +40,11 @@ def listar_por_asesor(db: Session, asesor_id: str, fecha: date) -> list[dict]:
     ]
 
 def marcar_visita(db: Session, asesor_id: str, cartera_id: str, data: dict) -> bool:
+    asesor_uuid = uuid.UUID(asesor_id) if isinstance(asesor_id, str) else asesor_id
+    cartera_uuid = uuid.UUID(cartera_id) if isinstance(cartera_id, str) else cartera_id
     fila = (
         db.query(CarteraDiaria)
-        .filter(CarteraDiaria.id == cartera_id, CarteraDiaria.asesor_id == asesor_id)
+        .filter(CarteraDiaria.id == cartera_uuid, CarteraDiaria.asesor_id == asesor_uuid)
         .first()
     )
     if not fila:
@@ -50,3 +57,4 @@ def marcar_visita(db: Session, asesor_id: str, cartera_id: str, data: dict) -> b
     fila.lng_visita = data.get("lng")
     db.commit()
     return True
+    

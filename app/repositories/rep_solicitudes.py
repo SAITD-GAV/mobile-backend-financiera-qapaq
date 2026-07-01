@@ -71,6 +71,31 @@ def crear(db: Session, asesor_id: str, agencia_id: str | None, d: dict) -> dict:
         },
     )
 
+    # Crea/actualiza el item de cartera del dia para que el flujo
+    # solicitud -> cartera sea consistente (antes no se generaba).
+    db.execute(
+        text(
+            """INSERT INTO cartera_diaria
+                 (id, asesor_id, cliente_id, agencia_id, fecha_asignacion,
+                  tipo_gestion, prioridad, score_prioridad, monto_credito,
+                  estado_visita, orden_manual)
+               VALUES
+                 (:id, :asesor, :cli, :ag, CURRENT_DATE,
+                  'NUEVA_SOLICITUD', 'normal', 0, :monto, 'pendiente', 0)
+               ON CONFLICT (asesor_id, cliente_id, fecha_asignacion)
+               DO UPDATE SET
+                  tipo_gestion = 'NUEVA_SOLICITUD',
+                  monto_credito = EXCLUDED.monto_credito"""
+        ),
+        {
+            "id": str(uuid.uuid4()),
+            "asesor": asesor_id,
+            "cli": cliente_id,
+            "ag": agencia_id,
+            "monto": d["monto_solicitado"],
+        },
+    )
+
     # Encola para promover al nucleo bancario (puente sync_outbox -> core).
     payload = {
         "numero_documento": d["numero_documento"],
